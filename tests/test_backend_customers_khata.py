@@ -61,9 +61,10 @@ def test_credit_sale_and_khata_ledger_flow():
     )
     cust_id = cust_res.json()["id"]
 
-    # 2. Get an available inventory product
-    inv_res = client.get("/api/inventory", headers={"Authorization": f"Bearer {staff_token}"})
-    prod = inv_res.json()["items"][0]
+    # 2. Get a valid, positively priced inventory product with sufficient stock
+    inv_res = client.get("/api/inventory?branch_id=BR_M015_MAIN", headers={"Authorization": f"Bearer {staff_token}"})
+    items = inv_res.json()["items"]
+    prod = next(i for i in items if i["selling_price"] >= 50 and i["current_stock"] >= 15)
     prod_id = prod["product_id"]
 
     # 3. Perform Credit Sale within limit
@@ -116,8 +117,9 @@ def test_credit_sale_limit_breach_rejection():
     )
     cust_id = cust_res.json()["id"]
 
-    inv_res = client.get("/api/inventory", headers={"Authorization": f"Bearer {staff_token}"})
-    prod = inv_res.json()["items"][0]
+    inv_res = client.get("/api/inventory?branch_id=BR_M015_MAIN", headers={"Authorization": f"Bearer {staff_token}"})
+    items = inv_res.json()["items"]
+    prod = next(i for i in items if i["selling_price"] >= 50 and i["current_stock"] >= 15)
 
     # Attempt credit sale that exceeds ₹50
     sale_res = client.post(

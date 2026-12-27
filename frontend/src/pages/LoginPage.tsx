@@ -219,7 +219,7 @@ export const LoginPage: React.FC<LoginPageProps> = ({
         phone: mobileNumber.trim() || undefined,
         name: fullName.trim() || undefined,
         store_id: storeId.trim() || undefined,
-        password: password.trim() || undefined,
+        password: authMode === 'signup' ? password.trim() || undefined : undefined,
         purpose: authMode === 'signup' ? 'signup' : 'login',
       });
 
@@ -394,6 +394,7 @@ export const LoginPage: React.FC<LoginPageProps> = ({
                 type="button"
                 onClick={() => {
                   setAuthMode('otp_login');
+                  setPassword('');
                   setOtpSent(false);
                   setAuthError(null);
                   setNotificationMsg(null);
@@ -512,6 +513,7 @@ export const LoginPage: React.FC<LoginPageProps> = ({
                       type="button"
                       onClick={() => {
                         setAuthMode('otp_login');
+                        setPassword('');
                         setAuthError(null);
                       }}
                       className="text-[11px] font-semibold text-brand hover:underline"

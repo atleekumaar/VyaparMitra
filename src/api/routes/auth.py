@@ -692,7 +692,7 @@ def verify_otp(
 
         # Check if an existing business was requested (e.g. staff invite or demo persona)
         business_id = req.store_id.strip() if req.store_id else None
-        biz_row = db.execute("SELECT id FROM businesses WHERE id = ?", (business_id,)).fetchone() if business_id else None
+        biz_row = db.execute("SELECT id, name FROM businesses WHERE id = ?", (business_id,)).fetchone() if business_id else None
 
         if not biz_row:
             # Provision dedicated isolated business for this merchant with clean 0 data
@@ -764,8 +764,8 @@ def verify_otp(
             "created_at": now_str,
         })
     else:
-        # If existing user provided a password during OTP verification, save it so they can log in with password later
-        if req.password and req.password.strip():
+        # Only update an existing user's password on explicit reset flow (never silently on regular OTP login)
+        if getattr(req, "purpose", None) == "reset_password" and req.password and req.password.strip():
             new_hash = hash_password(req.password.strip())
             db.execute(
                 "UPDATE users SET password_hash = ? WHERE id = ?",
@@ -773,6 +773,7 @@ def verify_otp(
             )
             db.commit()
             user_row = db.execute("SELECT * FROM users WHERE id = ?", (user_row["id"],)).fetchone()
+            biz_row_bk = db.execute("SELECT name FROM businesses WHERE id = ?", (user_row["business_id"],)).fetchone()
             save_user_backup({
                 "id": user_row["id"],
                 "business_id": user_row["business_id"],
@@ -783,6 +784,7 @@ def verify_otp(
                 "password_hash": new_hash,
                 "role": user_row["role"],
                 "phone": user_row["phone"],
+                "business_name": biz_row_bk["name"] if biz_row_bk else f"{user_row['full_name']}'s Store",
                 "created_at": user_row["created_at"],
             })
 

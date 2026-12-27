@@ -78,9 +78,9 @@ def test_pos_sale_atomic_stock_deduction():
     """Validates that a POS sale atomically decrements stock in the inventory table."""
     staff_token = get_token("staff")
 
-    # Pick an item
+    # Pick a valid, positively priced item with enough stock
     inv_res = client.get("/api/inventory?branch_id=BR_M015_MAIN", headers={"Authorization": f"Bearer {staff_token}"})
-    item = inv_res.json()["items"][0]
+    item = next(i for i in inv_res.json()["items"] if i["selling_price"] > 0 and i["current_stock"] >= 15)
     prod_id = item["product_id"]
     initial_stock = item["current_stock"]
 
@@ -144,7 +144,7 @@ def test_refund_sale_restores_stock():
     mgr_token = get_token("manager")
 
     inv_res = client.get("/api/inventory?branch_id=BR_M015_MAIN", headers={"Authorization": f"Bearer {staff_token}"})
-    item = inv_res.json()["items"][0]
+    item = next(i for i in inv_res.json()["items"] if i["selling_price"] > 0 and i["current_stock"] >= 10)
     prod_id = item["product_id"]
     initial_stock = item["current_stock"]
 

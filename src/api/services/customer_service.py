@@ -67,33 +67,36 @@ class CustomerService:
         cust_map: Dict[str, Dict[str, Any]] = {}
 
         df_feat = fetch_table_df("customer_features")
-        for _, r in df_feat.iterrows():
-            cid = str(r["customer_id"])
-            cust_map[cid] = {
-                "customer_id": cid,
-                "segment": "Regular",
-                "lifetime_spend": round(float(r.get("total_spend", r.get("customer_total_spend", 0.0))), 2),
-                "total_orders": int(r.get("total_orders", r.get("customer_total_orders", 1))),
-                "recency_days": round(float(r.get("recency_days", r.get("days_since_last_order", 15.0))), 1),
-                "churn_risk_tier": "Low",
-                "churn_probability": 0.15,
-            }
+        if not df_feat.empty and "customer_id" in df_feat.columns:
+            for _, r in df_feat.iterrows():
+                cid = str(r["customer_id"])
+                cust_map[cid] = {
+                    "customer_id": cid,
+                    "segment": "Regular",
+                    "lifetime_spend": round(float(r.get("total_spend", r.get("customer_total_spend", 0.0))), 2),
+                    "total_orders": int(r.get("total_orders", r.get("customer_total_orders", 1))),
+                    "recency_days": round(float(r.get("recency_days", r.get("days_since_last_order", 15.0))), 1),
+                    "churn_risk_tier": "Low",
+                    "churn_probability": 0.15,
+                }
 
         df_seg = fetch_table_df("customer_segments")
-        seg_col = "rfm_segment" if "rfm_segment" in df_seg.columns else ("segment" if "segment" in df_seg.columns else "customer_type")
-        for _, r in df_seg.iterrows():
-            cid = str(r["customer_id"])
-            if cid in cust_map and seg_col in r:
-                cust_map[cid]["segment"] = str(r[seg_col])
+        if not df_seg.empty and "customer_id" in df_seg.columns:
+            seg_col = "rfm_segment" if "rfm_segment" in df_seg.columns else ("segment" if "segment" in df_seg.columns else "customer_type")
+            for _, r in df_seg.iterrows():
+                cid = str(r["customer_id"])
+                if cid in cust_map and seg_col in r:
+                    cust_map[cid]["segment"] = str(r[seg_col])
 
         df_risk = fetch_table_df("customer_risk_scores")
-        risk_band_col = "risk_band" if "risk_band" in df_risk.columns else "churn_tier"
-        score_col = "risk_probability" if "risk_probability" in df_risk.columns else "churn_probability"
-        for _, r in df_risk.iterrows():
-            cid = str(r["customer_id"])
-            if cid in cust_map:
-                cust_map[cid]["churn_risk_tier"] = str(r.get(risk_band_col, "Low")).title()
-                cust_map[cid]["churn_probability"] = round(float(r.get(score_col, 0.2)), 4)
+        if not df_risk.empty and "customer_id" in df_risk.columns:
+            risk_band_col = "risk_band" if "risk_band" in df_risk.columns else "churn_tier"
+            score_col = "risk_probability" if "risk_probability" in df_risk.columns else "churn_probability"
+            for _, r in df_risk.iterrows():
+                cid = str(r["customer_id"])
+                if cid in cust_map:
+                    cust_map[cid]["churn_risk_tier"] = str(r.get(risk_band_col, "Low")).title()
+                    cust_map[cid]["churn_probability"] = round(float(r.get(score_col, 0.2)), 4)
 
         items = list(cust_map.values())
 
@@ -157,6 +160,8 @@ class CustomerService:
                 conn.close()
 
         df_feat = fetch_table_df("customer_features")
+        if df_feat.empty or "customer_id" not in df_feat.columns:
+            return None
         matched = df_feat[df_feat["customer_id"].str.contains(customer_id, case=False, na=False)]
         if matched.empty:
             return None
@@ -169,21 +174,23 @@ class CustomerService:
 
         segment = "Regular"
         df_seg = fetch_table_df("customer_segments")
-        seg_matched = df_seg[df_seg["customer_id"] == actual_cid]
-        if not seg_matched.empty:
-            seg_col = "rfm_segment" if "rfm_segment" in df_seg.columns else ("segment" if "segment" in df_seg.columns else "customer_type")
-            if seg_col in seg_matched.columns:
-                segment = str(seg_matched.iloc[0][seg_col])
+        if not df_seg.empty and "customer_id" in df_seg.columns:
+            seg_matched = df_seg[df_seg["customer_id"] == actual_cid]
+            if not seg_matched.empty:
+                seg_col = "rfm_segment" if "rfm_segment" in df_seg.columns else ("segment" if "segment" in df_seg.columns else "customer_type")
+                if seg_col in seg_matched.columns:
+                    segment = str(seg_matched.iloc[0][seg_col])
 
         risk_tier = "Low"
         churn_prob = 0.15
         df_risk = fetch_table_df("customer_risk_scores")
-        risk_matched = df_risk[df_risk["customer_id"] == actual_cid]
-        if not risk_matched.empty:
-            risk_band_col = "risk_band" if "risk_band" in df_risk.columns else "churn_tier"
-            score_col = "risk_probability" if "risk_probability" in df_risk.columns else "churn_probability"
-            risk_tier = str(risk_matched.iloc[0].get(risk_band_col, "Low")).title()
-            churn_prob = round(float(risk_matched.iloc[0].get(score_col, 0.15)), 4)
+        if not df_risk.empty and "customer_id" in df_risk.columns:
+            risk_matched = df_risk[df_risk["customer_id"] == actual_cid]
+            if not risk_matched.empty:
+                risk_band_col = "risk_band" if "risk_band" in df_risk.columns else "churn_tier"
+                score_col = "risk_probability" if "risk_probability" in df_risk.columns else "churn_probability"
+                risk_tier = str(risk_matched.iloc[0].get(risk_band_col, "Low")).title()
+                churn_prob = round(float(risk_matched.iloc[0].get(score_col, 0.15)), 4)
 
         rec_action = None
         df_act = fetch_table_df("merchant_action_plan")

@@ -50,21 +50,53 @@ def get_db() -> Generator[sqlite3.Connection, None, None]:
         conn.close()
 
 
+_PARQUET_INDEX_CACHE: dict | None = None
+
+
+def _resolve_parquet_path(table_name: str):
+    """Finds the matching parquet file in data_dir for a given analytics/ML table name."""
+    global _PARQUET_INDEX_CACHE
+    config = get_api_config()
+    if _PARQUET_INDEX_CACHE is None:
+        index = {}
+        data_dir = config.data_dir
+        if data_dir.exists():
+            # Prefer canonical subdirectory marts before root duplicates
+            for pf in sorted(data_dir.rglob("*.parquet")):
+                stem = pf.stem
+                if stem not in index:
+                    index[stem] = pf
+        _PARQUET_INDEX_CACHE = index
+    return _PARQUET_INDEX_CACHE.get(table_name)
+
+
 def fetch_table_df(table_name: str):
-    """Utility function to load a table into a pandas DataFrame."""
+    """Utility function to load a table from SQLite, falling back to data/*.parquet marts."""
+    import re
     try:
         import pandas as pd
     except ImportError:
         logger.warning("pandas is not installed; returning None")
         return None
+    if not re.fullmatch(r"[A-Za-z_][A-Za-z0-9_]*", table_name):
+        return pd.DataFrame()
     conn = get_db_connection()
     try:
         df = pd.read_sql(f"SELECT * FROM {table_name}", conn)
-        return df
+        if not df.empty:
+            return df
     except Exception:
-        return pd.DataFrame()
+        pass
     finally:
         conn.close()
+
+    pf = _resolve_parquet_path(table_name)
+    if pf is not None and pf.exists():
+        try:
+            return pd.read_parquet(pf)
+        except Exception as exc:
+            logger.warning(f"Failed reading fallback parquet {pf}: {exc}")
+    return pd.DataFrame()
 
 
 def save_table_df(table_name: str, df) -> None:

@@ -83,18 +83,15 @@ def _resolve_jwt_secret() -> str:
             return clean_secret
         if app_env != "production":
             return clean_secret
-        # In production, safely sha256 hash expand short keys rather than crashing the container
-        import hashlib
-        return hashlib.sha256(clean_secret.encode("utf-8")).hexdigest()
+        raise RuntimeError(
+            "CRITICAL SECURITY HALT: JWT_SECRET_KEY must be at least 32 characters long in production."
+        )
 
     if app_env == "production":
-        # In production, if JWT_SECRET_KEY is omitted from cloud dashboard, fallback safely with warning
-        import logging
-        logging.getLogger("vyaparmitra.auth").warning(
-            "JWT_SECRET_KEY not set in production. Using high-entropy fallback secret. "
-            "Configure JWT_SECRET_KEY in Render Dashboard for session persistence."
+        raise RuntimeError(
+            "CRITICAL SECURITY HALT: JWT_SECRET_KEY environment variable is required in production. "
+            "Configure a strong random secret (>= 32 characters) in your deployment environment."
         )
-        return "vyaparmitra-prod-jwt-secret-fallback-key-2026-secure-32b"
     return "vyaparmitra-dev-jwt-secret-key-32bytes-secure-2026"
 
 

@@ -84,26 +84,28 @@ class ProductService:
         products_map: Dict[str, Dict[str, Any]] = {}
 
         df_feat = fetch_table_df("product_features")
-        for _, r in df_feat.iterrows():
-            pid = str(r["product_id"])
-            products_map[pid] = {
-                "product_id": pid,
-                "product_name": str(r.get("product_name", pid)),
-                "category": str(r.get("product_category", "General")),
-                "selling_price": float(r.get("selling_price", 100.0)),
-                "total_revenue": 0.0,
-                "total_units": 0,
-                "forecast_7d_units": 0,
-                "status": "MONITOR",
-            }
+        if not df_feat.empty and "product_id" in df_feat.columns:
+            for _, r in df_feat.iterrows():
+                pid = str(r["product_id"])
+                products_map[pid] = {
+                    "product_id": pid,
+                    "product_name": str(r.get("product_name", pid)),
+                    "category": str(r.get("product_category", "General")),
+                    "selling_price": float(r.get("selling_price", 100.0)),
+                    "total_revenue": 0.0,
+                    "total_units": 0,
+                    "forecast_7d_units": 0,
+                    "status": "MONITOR",
+                }
 
         df_rank = fetch_table_df("product_rankings")
-        for idx, r in df_rank.iterrows():
-            pid = str(r["product_id"])
-            if pid in products_map:
-                products_map[pid]["total_revenue"] = round(float(r.get("revenue", 0.0)), 2)
-                products_map[pid]["total_units"] = int(r.get("units", 0))
-                products_map[pid]["status"] = "STAR" if idx < 10 else ("FOCUS" if idx < 30 else "MONITOR")
+        if not df_rank.empty and "product_id" in df_rank.columns:
+            for idx, r in df_rank.iterrows():
+                pid = str(r["product_id"])
+                if pid in products_map:
+                    products_map[pid]["total_revenue"] = round(float(r.get("revenue", 0.0)), 2)
+                    products_map[pid]["total_units"] = int(r.get("units", 0))
+                    products_map[pid]["status"] = "STAR" if idx < 10 else ("FOCUS" if idx < 30 else "MONITOR")
 
         df_f = fetch_table_df("product_demand_forecast_7d")
         if not df_f.empty and "product_id" in df_f.columns and "predicted_units" in df_f.columns:
@@ -184,6 +186,8 @@ class ProductService:
                 conn.close()
 
         df_feat = fetch_table_df("product_features")
+        if df_feat.empty or "product_id" not in df_feat.columns:
+            return None
         matched = df_feat[df_feat["product_id"].str.contains(product_id, case=False, na=False)]
         if matched.empty:
             return None
@@ -199,10 +203,11 @@ class ProductService:
         tot_rev = 0.0
         tot_units = 0
         df_rank = fetch_table_df("product_rankings")
-        r_matched = df_rank[df_rank["product_id"] == actual_pid]
-        if not r_matched.empty:
-            tot_rev = round(float(r_matched.iloc[0].get("revenue", 0.0)), 2)
-            tot_units = int(r_matched.iloc[0].get("units", 0))
+        if not df_rank.empty and "product_id" in df_rank.columns:
+            r_matched = df_rank[df_rank["product_id"] == actual_pid]
+            if not r_matched.empty:
+                tot_rev = round(float(r_matched.iloc[0].get("revenue", 0.0)), 2)
+                tot_units = int(r_matched.iloc[0].get("units", 0))
 
         f_units = 0
         df_f = fetch_table_df("product_demand_forecast_7d")
