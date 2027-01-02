@@ -75,7 +75,6 @@ class RateLimitingMiddleware(BaseHTTPMiddleware):
         if (
             os.getenv("PYTEST_CURRENT_TEST")
             or os.getenv("TESTING") == "true"
-            or request.headers.get("X-Bypass-Rate-Limit") == "true"
         ):
             return await call_next(request)
 

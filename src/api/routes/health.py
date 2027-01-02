@@ -3,7 +3,7 @@ Health and readiness route for VyaparMitra Phase 6 API.
 """
 
 from __future__ import annotations
-
+import os
 from typing import Any, Dict, Optional
 import sqlite3
 from fastapi import APIRouter, Depends, Header, HTTPException, Request, status
@@ -51,7 +51,8 @@ def trigger_database_backup(
     Accessible by authenticated Owner/Admin or via secure X-Backup-Secret matching JWT_SECRET_KEY.
     """
     config = get_api_config()
-    is_authorized_secret = bool(x_backup_secret and x_backup_secret == config.jwt_secret_key)
+    backup_secret = os.getenv("BACKUP_SECRET")
+    is_authorized_secret = bool(x_backup_secret and backup_secret and x_backup_secret == backup_secret)
     
     is_authorized_role = False
     auth_header = request.headers.get("Authorization")
@@ -68,7 +69,7 @@ def trigger_database_backup(
         except Exception:
             pass
 
-    if not (is_authorized_secret or is_authorized_role or config.demo_mode):
+    if not (is_authorized_secret or is_authorized_role):
         raise HTTPException(
             status_code=status.HTTP_403_FORBIDDEN,
             detail="Unauthorized: Backup trigger requires Owner/Admin role or valid X-Backup-Secret.",

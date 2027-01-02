@@ -58,7 +58,6 @@ def create_app() -> FastAPI:
     app.add_middleware(
         CORSMiddleware,
         allow_origins=config.cors_origins,
-        allow_origin_regex=r"https://.*\.onrender\.com",
         allow_credentials=True,
         allow_methods=["*"],
         allow_headers=["*"],
@@ -87,8 +86,9 @@ def create_app() -> FastAPI:
         async def serve_spa(full_path: str):
             if full_path.startswith("api/") or full_path == "api":
                 raise HTTPException(status_code=404, detail="API route not found")
-            file_candidate = dist_dir / full_path
-            if full_path and file_candidate.exists() and file_candidate.is_file():
+            file_candidate = (dist_dir / full_path).resolve()
+            # Serve a file only if it is really inside frontend/dist
+            if full_path and file_candidate.is_relative_to(dist_dir.resolve()) and file_candidate.is_file():
                 return FileResponse(file_candidate)
             return FileResponse(dist_dir / "index.html")
     else:
