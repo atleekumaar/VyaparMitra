@@ -78,6 +78,7 @@ def create_sale(
     item_records = []
     subtotal = 0.0
     low_stock_warnings = []
+    requested = {}  # total quantity asked for, per product, across all lines
 
     for item in req.items:
         inv_row = db.execute("""
@@ -90,13 +91,13 @@ def create_sale(
                 status_code=status.HTTP_400_BAD_REQUEST,
                 detail=f"Product '{item.product_id}' is not in stock/catalog for branch '{branch_id}'.",
             )
-
-        if inv_row["current_stock"] < item.quantity:
+        requested[item.product_id] = requested.get(item.product_id, 0) + item.quantity
+        if inv_row["current_stock"] < requested[item.product_id]:
             raise HTTPException(
                 status_code=status.HTTP_400_BAD_REQUEST,
                 detail=(
                     f"Insufficient stock for '{inv_row['product_name']}'. "
-                    f"Available: {inv_row['current_stock']}, Requested: {item.quantity}."
+                    f"Available: {inv_row['current_stock']}, Requested: {requested[item.product_id]}."
                 ),
             )
 
@@ -230,10 +231,12 @@ def create_sale(
         ))
 
         # Deduct stock
-        new_stock = item["current_stock"] - item["quantity"]
         db.execute("""
-            UPDATE inventory SET current_stock = ?, updated_at = ? WHERE id = ?
-        """, (new_stock, now_str, item["inv_id"]))
+            UPDATE inventory SET current_stock = current_stock - ?, updated_at = ? WHERE id = ?
+        """, (item["quantity"], now_str, item["inv_id"]))
+        new_stock = db.execute(
+            "SELECT current_stock FROM inventory WHERE id = ?", (item["inv_id"],)
+        ).fetchone()["current_stock"]
 
         if new_stock <= item["min_threshold"]:
             low_stock_warnings.append(
