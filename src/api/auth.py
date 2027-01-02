@@ -394,8 +394,11 @@ def resolve_merchant_id(
     if config.demo_mode:
         return param_m_id or config.default_merchant_id
 
-    return param_m_id
+    # No login: real businesses have IDs starting with "BIZ_"
+    if param_m_id and param_m_id.upper().startswith("BIZ_"):
+        raise HTTPException(status_code=401, detail="Authentication required")
 
+    return param_m_id
 
 def get_request_merchant_id(
     merchant_id: Optional[str] = None,
