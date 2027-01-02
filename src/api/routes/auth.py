@@ -552,8 +552,7 @@ def request_otp(
     )
 
     # In demo mode, or when running in simulation, provide demo_otp so testing is seamless
-    is_simulated = delivery_result.get("mode") == "simulation" or config.demo_mode
-    demo_otp = otp_code if is_simulated else None
+    demo_otp = otp_code if config.demo_mode else None
 
     # Audit logging
     record_audit_log(
@@ -577,7 +576,7 @@ def request_otp(
     return RequestOtpResponse(
         success=delivery_result.get("success", True),
         status=delivery_result.get("status", "sent"),
-        message=delivery_result.get("message", f"Verification code sent to {clean_email}."),
+        message=f"Verification code sent to {clean_email}.",
         destination=clean_email,
         expires_in_seconds=config.otp_expiry_minutes * 60,
         demo_otp=demo_otp,
